@@ -1368,11 +1368,11 @@ function tuckFabOnScroll() {
    the phone's own locale, so a Romanian page said "November 2026" and cut it to "November 20".
    Same value (YYYY-MM) and the same change event, so the code reading it does not change; the
    arrows step one month either way. `withAll` adds an empty first choice for "every month". */
-function monthPicker(id, value, { withAll = false } = {}) {
+function monthPicker(id, value, { withAll = false, pastOnly = false } = {}) {
   const now = new Date();
   const ym = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
   const months = [];
-  for (let i = -36; i <= 12; i++) months.push(ym(new Date(now.getFullYear(), now.getMonth() + i, 1)));
+  for (let i = -36; i <= (pastOnly ? 0 : 12); i++) months.push(ym(new Date(now.getFullYear(), now.getMonth() + i, 1)));
   if (value && !months.includes(value)) { months.push(value); months.sort(); }
   const label = (m) => {
     const [y, mo] = m.split('-').map(Number);
@@ -1757,6 +1757,10 @@ function tenantAccountView(el, data) {
 /* ---------- dashboard ---------- */
 let DASH_VIEW = 'all'; // 'all' or a member id (person view)
 let DASH_MONTHS = 1;   // 1 / 3 / 6 / 12 month window
+let DASH_MONTH = '';   // YYYY-MM the one-month view is reading; '' = the month running now
+// the one-month dashboard on the month running now: only then do "safe to spend today", the
+// end-of-month forecast and what is still coming this month mean anything
+const dashLive = () => DASH_MONTHS === 1 && (!DASH_MONTH || DASH_MONTH === thisMonth());
 const PERIOD_LABELS = { 1: 'This month', 3: 'Last 3 months', 6: 'Last 6 months', 12: 'Last 12 months' };
 // shimmering placeholder that mirrors the dashboard's real layout, shown while data loads
 /* The generic page skeleton: a header and three blocks in the shape most pages have. It is drawn
@@ -1881,26 +1885,31 @@ async function viewDashboard(el) {
     <div><h1>Dashboard</h1><p>${new Date().toLocaleDateString('ro-RO', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p>
       <nav class="folio" id="dashfolio" aria-label="${tr('On this page')}"></nav></div>
     <div class="row" style="gap:8px">
-      <select id="dashperiod" style="width:150px">${[1, 3, 6, 12].map((m) => `<option value="${m}" ${DASH_MONTHS === m ? 'selected' : ''}>${PERIOD_LABELS[m]}</option>`).join('')}</select>
+      <select id="dashperiod" style="width:150px">${[1, 3, 6, 12].map((m) => `<option value="${m}" ${DASH_MONTHS === m ? 'selected' : ''}>${m === 1 ? (LANG === 'ro' ? 'O lună' : 'One month') : PERIOD_LABELS[m]}</option>`).join('')}</select>
+      ${DASH_MONTHS === 1 ? monthPicker('dashmonth', DASH_MONTH || thisMonth(), { pastOnly: true }) : ''}
       <select id="dashview" style="width:190px">
         <option value="all" ${DASH_VIEW === 'all' ? 'selected' : ''}>Whole family (total)</option>
         ${members.map((m) => `<option value="${m.id}" ${String(DASH_VIEW) === String(m.id) ? 'selected' : ''}>${esc(m.name)}${m.id === ME.id ? ' ' + tr('(me)') : ''}</option>`).join('')}
       </select></div></div><div id="dash">${dashSkeleton()}</div>`;
   el.querySelector('#dashview').onchange = (e) => { DASH_VIEW = e.target.value; viewDashboard(el); };
   el.querySelector('#dashperiod').onchange = (e) => { DASH_MONTHS = Number(e.target.value); viewDashboard(el); };
+  el.querySelector('#dashmonth')?.addEventListener('change', (e) => { DASH_MONTH = e.target.value === thisMonth() ? '' : e.target.value; viewDashboard(el); });
+  // the wider windows always end now; picking a month is a one-month reading
+  const monthQ = DASH_MONTHS === 1 && DASH_MONTH ? `&month=${DASH_MONTH}` : '';
+  const live = dashLive();
   const userQ = DASH_VIEW === 'all' ? '' : `&user=${DASH_VIEW}`;
   // the KPI tiles follow the period selector, but a trend chart of ONE bar teaches nothing —
   // so the history chart always pulls a rolling 12 months, whatever the tiles are showing
   const [reminders, stats, trend12, budgets, rent, savings, suggest, upcoming, chores, forecast, loans, credits, game, incOffers, kids] = await Promise.all([
-    api(`/reminders?days=60${userQ}`), api(`/stats?months=${DASH_MONTHS}${userQ}`),
-    DASH_MONTHS >= 12 ? null : api(`/stats?months=12${userQ}`).catch(() => null), api('/budgets'),
+    api(`/reminders?days=60${userQ}`), api(`/stats?months=${DASH_MONTHS}${userQ}${monthQ}`),
+    DASH_MONTHS >= 12 ? null : api(`/stats?months=12${userQ}${monthQ}`).catch(() => null), api('/budgets'),
     api('/rent-status').catch(() => []), api('/savings').catch(() => ({ goals: [] })),
     api('/budgets/suggest').catch(() => null),
     // charges committed but not yet posted; a whole-family, single-month idea, so only fetched then
-    (DASH_MONTHS === 1 && DASH_VIEW === 'all') ? api('/upcoming-month').catch(() => null) : null,
+    (live && DASH_VIEW === 'all') ? api('/upcoming-month').catch(() => null) : null,
     api('/chores').catch(() => []),
     // the forecast is one balance on one timeline: it has no per-person or multi-month reading
-    (DASH_MONTHS === 1 && DASH_VIEW === 'all') ? api('/forecast').catch(() => null) : null,
+    (live && DASH_VIEW === 'all') ? api('/forecast').catch(() => null) : null,
     // what the household is owed and what it still owes — the only figures on this page that can
     // be in a currency other than the household's own, which is why they get their own strip
     api('/loans').catch(() => []), api('/credits').catch(() => []),
@@ -1909,7 +1918,7 @@ async function viewDashboard(el) {
     // incomes typed in by hand every month, which could log themselves
     DASH_VIEW === 'all' && canWrite() ? api('/recurring-incomes/suggest').catch(() => []) : [],
     // what each child costs a month: a whole-family, single-month reading like the forecast
-    (DASH_MONTHS === 1 && DASH_VIEW === 'all') ? api('/kids-costs').catch(() => []) : [],
+    (live && DASH_VIEW === 'all') ? api('/kids-costs').catch(() => []) : [],
   ]);
   const trendStats = trend12 || stats;
   // monthly series behind each KPI, for the sparklines under the numbers
@@ -1920,10 +1929,13 @@ async function viewDashboard(el) {
   const net = stats.income - stats.spent;
   const spentMap = Object.fromEntries(budgets.spent.map((s) => [s.category, s.spent]));
   const scopeNote = DASH_VIEW === 'all' ? '' : ` <span class="muted">· ${esc((members.find((m) => String(m.id) === String(DASH_VIEW)) || {}).name || '')}</span>`;
-  const periodLabel = PERIOD_LABELS[DASH_MONTHS];
+  // a past month is named ("noiembrie 2026"), not called "This month"
+  const periodLabel = DASH_MONTHS === 1 && !live
+    ? (() => { const [y, m] = stats.month.split('-').map(Number); const t = new Date(y, m - 1, 1).toLocaleDateString(LANG === 'ro' ? 'ro-RO' : 'en-GB', { month: 'long', year: 'numeric' }); return t.charAt(0).toUpperCase() + t.slice(1); })()
+    : PERIOD_LABELS[DASH_MONTHS];
   // a brand-new family lands on a dashboard of zeroes with nothing telling them where to begin
   const blank = !reminders.length && !stats.byCategory.length && !stats.income && !stats.spent && !budgets.budgets.length;
-  const proj = (DASH_MONTHS === 1) ? monthProjection(stats, upcoming) : null;
+  const proj = live ? monthProjection(stats, upcoming) : null;
   const openGoals = (savings.goals || []).filter((g) => !g.done);
   let incSkip = [];
   try { incSkip = JSON.parse(localStorage.getItem('fh_inc_skip') || '[]'); } catch { /* private mode */ }
@@ -1931,7 +1943,7 @@ async function viewDashboard(el) {
   // Each gap is named where it is a gap, rather than all of them being hidden behind one welcome
   // card that only appears when the entire app is empty.
   const gaps = blank || !canWrite() ? [] : [
-    (DASH_MONTHS === 1 && DASH_VIEW === 'all' && forecast?.needs_balance)
+    (live && DASH_VIEW === 'all' && forecast?.needs_balance)
       && { label: tr('Add your balance'), action: 'balance' },
     !budgets.budgets.length && { label: tr('Set budgets'), href: '#money' },
     !openGoals.length && { label: tr('Add a savings goal'), href: '#money' },
@@ -1966,14 +1978,14 @@ async function viewDashboard(el) {
     </div>
     <div class="chapter" id="ch-month" data-chapter>
     <h2 class="chapter__title">${tr(periodLabel)}</h2>
-    ${(DASH_MONTHS === 1 && DASH_VIEW === 'all') ? forecastCard(forecast, proj) : ''}
-    ${safeToSpendHtml(stats, DASH_MONTHS, upcoming)}
+    ${(live && DASH_VIEW === 'all') ? forecastCard(forecast, proj) : ''}
+    ${live ? safeToSpendHtml(stats, DASH_MONTHS, upcoming) : ''}
     <section class="kpi" style="margin-top:16px">
       <a class="card clickcard" href="#money" data-tab="income"><div class="label"><span class="kpi-ic">${icon('wallet')}</span>${tr('Income')}</div>${pctPill(stats.income, stats.prev?.income, 'up-good')}<div class="value" data-cu="${stats.income}">${money(stats.income)}</div>${deltaAmountHtml(stats.income, stats.prev?.income)}<span class="spark-pos">${sparkline(incomeSeries)}</span></a>
       <a class="card clickcard" href="#money" data-tab="expenses"><div class="label"><span class="kpi-ic">${icon('receipt')}</span>${tr('Spent')}</div>${pctPill(stats.spent, stats.prev?.spent, 'up-bad')}<div class="value" data-cu="${stats.spent}">${money(stats.spent)}</div>${deltaAmountHtml(stats.spent, stats.prev?.spent)}${stats.card?.total > 0 ? `<div class="muted" style="font-size:12px;margin-top:2px">+ ${money(stats.card.total)} ${tr('on card')}</div>` : ''}<span class="spark-neg">${sparkline(spendSeries)}</span></a>
       <div class="card"><div class="label"><span class="kpi-ic">${icon('coins')}</span>Left over</div>${pctPill(net, (stats.prev?.income ?? 0) - (stats.prev?.spent ?? 0), 'up-good')}<div class="value ${net < 0 ? 'neg' : ''}" data-cu="${net}">${money(net)}</div>${deltaAmountHtml(net, (stats.prev?.income ?? 0) - (stats.prev?.spent ?? 0))}${savingsRateHtml(stats.income, net)}<span class="spark-pos">${sparkline(netSeries)}</span></div>
     </section>
-    ${dashInsight(stats, suggest, DASH_MONTHS)}
+    ${live ? dashInsight(stats, suggest, DASH_MONTHS) : ''}
     ${kidsCostHtml(kids)}
     ${rentHtml(rent)}
     </div>
@@ -2837,7 +2849,7 @@ async function drawCharts(stats, scopeView = 'all', scopeMonths = 1, trendStats 
   // clicking a category slice opens Expenses filtered to that category, keeping the dashboard's scope
   const drillTo = (cat) => {
     PENDING_MONEY_TAB = 'expenses';
-    PENDING_EXPENSE_FILTER = { cat, who: scopeView === 'all' ? 'all' : String(scopeView), month: scopeMonths === 1 ? thisMonth() : 'all' };
+    PENDING_EXPENSE_FILTER = { cat, who: scopeView === 'all' ? 'all' : String(scopeView), month: scopeMonths === 1 ? (stats.month || thisMonth()) : 'all' };
     location.hash = '#money';
   };
   const cc = $('#catChart'); let catChart;
