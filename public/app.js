@@ -3182,7 +3182,7 @@ function loanSection(dir, rows, members) {
           ${l.settled ? '' : `<button class="btn ghost small" data-lenpay="${l.id}">${tr(w.pay)}</button>`}
           <button class="btn danger small iconbtn" data-lendel="${l.id}" aria-label="${tr('Delete')}" data-tip="${tr('Delete')}">✕</button></span>` : ''}
       </div>
-      <form class="formgrid" data-lenform="${l.id}" hidden style="margin-top:12px">
+      <form class="formgrid" data-lenform="${l.id}" data-currency="${esc(l.currency || FAMILY?.currency || 'RON')}" hidden style="margin-top:12px">
         <div><label>${tr('Amount')} <span class="muted">${CURRENCIES[l.currency] || l.currency || cur()}</span></label><input name="amount" type="number" step="0.01" min="0.01" max="${l.balance}" required></div>
         <div><label>${tr('Date')}</label><input name="date" type="date" value="${iso}" required></div>
         <button class="btn small">${tr('Save')}</button>
@@ -6684,11 +6684,13 @@ document.addEventListener('click', (e) => {
 const AMOUNT_FIELDS = 'input[type="number"][name="amount"], input[type="number"][name="principal"], input[type="number"][name="target"], input[type="number"][name="mortgage_payment"], input[type="number"][name="rent_amount"]';
 // Some of these forms let you pick the currency — a loan in euro, rent written in euro. The echo
 // has to speak the currency the form is set to, or it contradicts the dropdown next to it: 12000
-// with EUR chosen read "12.000,00 RON" underneath.
+// with EUR chosen read "12.000,00 RON" underneath. A form with no dropdown can still have a fixed
+// currency: paying back a debt in euro is in euro, so that form says so in data-currency and the
+// echo must not fall back to the family's RON ("3,00 RON" under a field labelled €).
 const CURRENCY_FIELDS = 'select[name="currency"], select[name="rent_currency"]';
 const formCurrency = (input) => {
   const scope = input.closest('form') || input.closest('.formgrid') || input.parentElement;
-  return scope?.querySelector(CURRENCY_FIELDS)?.value || FAMILY?.currency || 'RON';
+  return scope?.querySelector(CURRENCY_FIELDS)?.value || scope?.dataset?.currency || FAMILY?.currency || 'RON';
 };
 document.addEventListener('input', (e) => {
   const t = e.target;

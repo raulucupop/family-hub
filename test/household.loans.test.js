@@ -426,3 +426,12 @@ test('the rent card is told what currency the lease is in', async (t) => {
   assert.equal(row.amount, 400);
   assert.equal(row.currency, 'EUR', 'the card prints whatever this says — without it, 400 € read as 400 RON');
 });
+
+// The repayment form under a euro debt has no currency dropdown of its own, so the grouped echo
+// under the amount fell back to the family's RON: "3,00 RON" under a field labelled €.
+test('a debt repayment form echoes the amount in the debt\'s own currency', () => {
+  const app = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'public', 'app.js'), 'utf8');
+  assert.match(app, /data-lenform="\$\{l\.id\}" data-currency="\$\{esc\(l\.currency/);
+  const fc = app.match(/const formCurrency = [\s\S]*?\n\};/)[0];
+  assert.match(fc, /CURRENCY_FIELDS\)\?\.value \|\| scope\?\.dataset\?\.currency \|\| FAMILY\?\.currency/);
+});
