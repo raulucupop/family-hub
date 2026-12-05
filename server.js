@@ -5267,33 +5267,37 @@ app.get('/api/report', auth, (req, res) => {
 app.get('/api/stats', auth, (req, res) => {
   autoPayBills(); autoLogCreditExpenses(); autoLogIncomes(); autoLogRecurringExpenses();
   const fid = req.user.family_id;
-  const month = req.query.month || new Date().toISOString().slice(0, 7);
+  // ?month=YYYY-MM is the LAST month of the window (default: this month), so the dashboard can be
+  // read for last month, or any month, not only the one running now. A month in the future is
+  // treated as this month: there is nothing to read there yet.
+  const nowMonth = new Date().toISOString().slice(0, 7);
+  const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(String(req.query.month || '')) && req.query.month <= nowMonth ? req.query.month : nowMonth;
+  const [endY, endM] = month.split('-').map(Number);
+  const monthAt = (back) => new Date(Date.UTC(endY, endM - 1 - back, 1)).toISOString().slice(0, 7);
   // ?months=1|3|6|12 sets the KPI/category window (default 1 = current month); trend spans the same window
   const months = [1, 3, 6, 12].includes(Number(req.query.months)) ? Number(req.query.months) : 1;
-  const start = new Date(); start.setUTCDate(1); start.setUTCMonth(start.getUTCMonth() - (months - 1));
-  const startMonth = start.toISOString().slice(0, 7); // inclusive lower bound YYYY-MM
+  const startMonth = monthAt(months - 1); // inclusive lower bound YYYY-MM
   // optional ?user=<id> narrows the numbers to one member's expenses/income
   const uid = req.query.user && req.query.user !== 'all' && !isNaN(Number(req.query.user)) ? Number(req.query.user) : null;
   const uf = uid != null ? ' AND user_id = ?' : '';
   const ua = uid != null ? [uid] : [];
   const byCategory = db.prepare(`
     SELECT category, SUM(amount) AS total FROM expenses
-    WHERE family_id = ? AND on_card = 0 AND substr(date,1,7) >= ?${uf} GROUP BY category ORDER BY total DESC
-  `).all(fid, startMonth, ...ua);
-  const income = db.prepare(`SELECT COALESCE(SUM(amount),0) AS total FROM incomes WHERE family_id = ? AND substr(date,1,7) >= ?${uf}`).get(fid, startMonth, ...ua).total;
-  const spent = db.prepare(`SELECT COALESCE(SUM(amount),0) AS total FROM expenses WHERE family_id = ? AND on_card = 0 AND substr(date,1,7) >= ?${uf}`).get(fid, startMonth, ...ua).total;
+    WHERE family_id = ? AND on_card = 0 AND substr(date,1,7) >= ? AND substr(date,1,7) <= ?${uf} GROUP BY category ORDER BY total DESC
+  `).all(fid, startMonth, month, ...ua);
+  const income = db.prepare(`SELECT COALESCE(SUM(amount),0) AS total FROM incomes WHERE family_id = ? AND substr(date,1,7) >= ? AND substr(date,1,7) <= ?${uf}`).get(fid, startMonth, month, ...ua).total;
+  const spent = db.prepare(`SELECT COALESCE(SUM(amount),0) AS total FROM expenses WHERE family_id = ? AND on_card = 0 AND substr(date,1,7) >= ? AND substr(date,1,7) <= ?${uf}`).get(fid, startMonth, month, ...ua).total;
   const trend = db.prepare(`
     SELECT substr(date,1,7) AS m, SUM(amount) AS total FROM expenses
-    WHERE family_id = ? AND on_card = 0 AND substr(date,1,7) >= ?${uf} GROUP BY m ORDER BY m
-  `).all(fid, startMonth, ...ua);
+    WHERE family_id = ? AND on_card = 0 AND substr(date,1,7) >= ? AND substr(date,1,7) <= ?${uf} GROUP BY m ORDER BY m
+  `).all(fid, startMonth, month, ...ua);
   const incomeTrend = db.prepare(`
     SELECT substr(date,1,7) AS m, SUM(amount) AS total FROM incomes
-    WHERE family_id = ? AND substr(date,1,7) >= ?${uf} GROUP BY m ORDER BY m
-  `).all(fid, startMonth, ...ua);
+    WHERE family_id = ? AND substr(date,1,7) >= ? AND substr(date,1,7) <= ?${uf} GROUP BY m ORDER BY m
+  `).all(fid, startMonth, month, ...ua);
   // the window of the same length immediately before this one, so a number can be compared to
   // something instead of floating on its own ("5.589 spent" vs "5.589 spent, 12% more than last month")
-  const shifted = (back) => { const d = new Date(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() - back); return d.toISOString().slice(0, 7); };
-  const prevStart = shifted(months * 2 - 1), prevEnd = shifted(months);
+  const prevStart = monthAt(months * 2 - 1), prevEnd = monthAt(months);
   const between = ` AND substr(date,1,7) >= ? AND substr(date,1,7) <= ?`;
   const prev = {
     income: db.prepare(`SELECT COALESCE(SUM(amount),0) AS total FROM incomes WHERE family_id = ?${between}${uf}`).get(fid, prevStart, prevEnd, ...ua).total,
@@ -5305,9 +5309,9 @@ app.get('/api/stats', auth, (req, res) => {
   const cardBy = db.prepare(`
     SELECT e.user_id, COALESCE(u.name, '—') AS name, SUM(e.amount) AS total, COUNT(*) AS n
     FROM expenses e LEFT JOIN users u ON u.id = e.user_id
-    WHERE e.family_id = ? AND e.on_card = 1 AND substr(e.date,1,7) >= ?${uf.replace('user_id', 'e.user_id')}
+    WHERE e.family_id = ? AND e.on_card = 1 AND substr(e.date,1,7) >= ? AND substr(e.date,1,7) <= ?${uf.replace('user_id', 'e.user_id')}
     GROUP BY e.user_id ORDER BY total DESC
-  `).all(fid, startMonth, ...ua);
+  `).all(fid, startMonth, month, ...ua);
   const card = { total: cardBy.reduce((t, r) => t + r.total, 0), byMember: cardBy };
   res.json({ month, months, startMonth, byCategory, income, spent, trend, incomeTrend, prev, prevStart, prevEnd, card });
 });
