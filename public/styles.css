@@ -493,12 +493,7 @@ tr.daysep > td { background: var(--paper); padding: 8px 12px; border-bottom: 1px
 :root[data-theme="dark"] .authcard { box-shadow: 0 18px 48px rgba(0, 0, 0, .5), 0 2px 8px rgba(0, 0, 0, .35); }
 .authcard .brandmark { font-family: var(--display); font-weight: 600; font-size: 1.9rem; letter-spacing: -.02em; }
 .authcard .brandmark span { color: var(--accent); }
-/* a hairline of brand colour along the top edge of the card */
 .authcard { position: relative; overflow: hidden; }
-.authcard::before {
-  content: ""; position: absolute; inset: 0 0 auto 0; height: 3px;
-  background: linear-gradient(90deg, var(--accent), color-mix(in srgb, var(--accent) 45%, var(--amber)));
-}
 .tabs { display: flex; gap: 8px; margin: 16px 0; }
 .tabs button { flex: 1; padding: 8px; border: 1px solid var(--line); background: var(--card); border-radius: 8px; font-weight: 600; color: var(--ink-soft); }
 .tabs button.active { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
@@ -947,12 +942,12 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { box-shadow: 
 /* ---------- skeleton loaders ---------- */
 .skel { position: relative; overflow: hidden; background: var(--line); border-radius: 8px; }
 .skel::after {
-  content: ""; position: absolute; inset: 0; transform: translateX(-100%);
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .38), transparent);
-  animation: fh-shimmer 1.3s infinite;
+  content: ""; position: absolute; inset: 0; background: var(--card);
+  animation: fh-pulse 1.4s ease-in-out infinite alternate;
 }
-:root[data-theme="dark"] .skel::after { background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .06), transparent); }
-@keyframes fh-shimmer { 100% { transform: translateX(100%); } }
+/* a placeholder breathes in place rather than sweeping, so nothing scrolls past while it loads */
+@keyframes fh-pulse { from { opacity: 0; } to { opacity: .5; } }
+@media (prefers-reduced-motion: reduce) { .skel::after { animation: none; } }
 .skel-line { height: 12px; margin: 8px 0; }
 
 /* ---------- friendlier empty states ---------- */
@@ -968,9 +963,6 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { box-shadow: 
   width: 20px; height: 20px; border-radius: 999px; font-size: 12px; font-weight: 600;
   background: rgba(255, 255, 255, .18); color: #fff;
 }
-.toast.success { border-left: 3px solid #7fd0b6; }
-.toast.error { border-left: 3px solid #e88b7f; }
-.toast.info { border-left: 3px solid #8fbde0; }
 .toast.success .toastic { background: #3e7c4f; }
 .toast.error .toastic { background: #b23a2e; }
 /* the whole toast pops a touch when it carries a type — a small "it happened" beat */
@@ -1561,7 +1553,7 @@ b, strong, th, optgroup, h1, h2, h3, h4, h5, h6 { font-weight: 600; }
 .game-road { display: grid; gap: 8px; }
 .game-road__track { position: relative; height: 20px; }
 .game-road__band { --metal: var(--rule); position: absolute; top: 0; bottom: 0; overflow: hidden; border-radius: 4px;
-  background: color-mix(in oklab, var(--metal) 22%, var(--paper)); box-shadow: inset -2px 0 0 var(--card); }
+  background: color-mix(in oklab, var(--metal) 22%, var(--paper)); }
 .game-road__band--bronze { border-radius: 999px 4px 4px 999px; }
 .game-road__band--diamond { border-radius: 4px 999px 999px 4px; box-shadow: none; }
 .game-road__band i { position: absolute; inset: 0 auto 0 0; width: 100%; background: var(--metal); transform-origin: left; transform: scaleX(var(--f));
@@ -1592,7 +1584,7 @@ b, strong, th, optgroup, h1, h2, h3, h4, h5, h6 { font-weight: 600; }
 .game-tag { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--amber); color: #1c2b33; white-space: nowrap; }
 .game-people__list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
 .game-person { display: grid; gap: 8px; align-content: start; padding: 16px; border-radius: var(--r-ctl);
-  background: color-mix(in oklab, var(--amber) 7%, var(--card)); box-shadow: inset 0 3px 0 var(--amber), inset 0 0 0 1px var(--line); }
+  background: color-mix(in oklab, var(--amber) 7%, var(--card)); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--amber) 55%, var(--line)); }
 .game-person__top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 .game-person__name { font-size: 16px; font-weight: 600; }
 .game-person__due { font-size: 12px; color: var(--ink-soft); white-space: nowrap; }
@@ -1840,3 +1832,258 @@ b, strong, th, optgroup, h1, h2, h3, h4, h5, h6 { font-weight: 600; }
 @media (prefers-reduced-motion: reduce) { .fab { transition: none; } }
 .filterrow .monthpick #mfilter { width: 170px; }
 @media (max-width: 860px) { .filterrow .monthpick #mfilter { width: auto; flex: 1; } }
+
+/* ===================================================================================================
+   Notebook layer, December 2026 (redesign made with the Impeccable design skill; direction contract
+   in .impeccable/surfaces/public-index-html.md, system in DESIGN.md).
+   The household's money kept the way it always was: a squared school notebook, a blue ballpoint,
+   a red margin and a yellow highlighter. Light theme is the paper; dark theme is the blackboard.
+   Status is written as pen marks: red pen for overdue, highlighter for due soon. Appended last, so
+   every rule here wins over the layers above without rewriting them.
+   =================================================================================================== */
+
+:root {
+  /* paper */
+  --paper: #f4f7fb;            /* the page between the squares */
+  --grid: #dde6f3;             /* the 5 mm squares */
+  --card: #ffffff;             /* a sheet */
+  --line: #d3ddeb;             /* faint edges of inputs and sheets */
+  --rule: #9fb0c8;             /* a divider meant to be seen */
+  --hair: #dfe6f0;
+  /* pens */
+  --ink: #18223a;              /* body text: blue-black ink */
+  --ink-soft: #4d5873;         /* graphite */
+  --accent: #1f43a8;           /* ballpoint blue: actions, links, selection */
+  --accent-soft: #e4ebfb;
+  --cover: #1b3a8f;            /* the notebook cover: sidebar and phone top bar */
+  --cover-ink: #e9efff;
+  --cover-soft: #b5c4ec;
+  --red: #c42a1f;              /* red pen: overdue */
+  --red-soft: #fbe8e5;
+  --amber: #8a5d00;            /* text that sits on highlighter, readable at AA */
+  --amber-soft: #fff3b0;       /* a light highlighter wash */
+  --hl: #ffe24d;               /* the highlighter itself */
+  --ok: #1f7a4a;
+  --margin: #e9a3a0;           /* the notebook's red margin rule */
+  /* a red-pen stroke drawn by hand: uneven waves, a flick at the end */
+  --pen-underline: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 10' preserveAspectRatio='none'%3E%3Cpath d='M1 6.5C9 3.8 15 7.6 24 5.4S38 2.9 47 5.6s14 2.4 23 .1 15-3.1 25-.4 13 2.2 21 .3l3 -.6' fill='none' stroke='%23c42a1f' stroke-width='1.9' stroke-linecap='round'/%3E%3C/svg%3E");
+  --sidebar: var(--cover);
+  --display: var(--body);      /* one family: a working notebook, not a poster */
+  --r-card: 6px; --r-ctl: 6px;
+  --e1: 0 1px 0 rgba(24, 34, 58, .05);
+  --e2: 0 2px 4px rgba(24, 34, 58, .06), 0 8px 18px rgba(24, 34, 58, .07);
+  --edge: 0 0 0 transparent;
+  --shadow-rest: var(--e1);
+  --sc-ground: var(--paper);
+}
+:root[data-theme="dark"] {
+  /* the blackboard */
+  --paper: #17221e;
+  --grid: #1f2c27;
+  --card: #1d2a25;
+  --line: #31413a;
+  --rule: #4f6359;
+  --hair: #2a3832;
+  --ink: #edf2ec;              /* chalk */
+  --ink-soft: #a9b8b0;
+  --accent: #9dbbff;           /* blue chalk */
+  --accent-soft: #263a52;
+  --cover: #0f1714;
+  --cover-ink: #edf2ec;
+  --cover-soft: #93a49b;
+  --red: #ff8f80;
+  --red-soft: #3b2420;
+  --amber: #ffe27a;
+  --amber-soft: #3a3519;
+  --hl: #c9ad2a;
+  --ok: #7fd3a0;
+  --margin: #7a3c39;
+  --pen-underline: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 10' preserveAspectRatio='none'%3E%3Cpath d='M1 6.5C9 3.8 15 7.6 24 5.4S38 2.9 47 5.6s14 2.4 23 .1 15-3.1 25-.4 13 2.2 21 .3l3 -.6' fill='none' stroke='%23ff8f80' stroke-width='1.9' stroke-linecap='round'/%3E%3C/svg%3E");
+  --sidebar: var(--cover);
+  --e1: 0 1px 0 rgba(0, 0, 0, .25);
+  --e2: 0 2px 6px rgba(0, 0, 0, .35), 0 10px 22px rgba(0, 0, 0, .3);
+}
+
+/* ---------- the page is squared paper ---------- */
+body {
+  background-color: var(--paper);
+  background-image:
+    linear-gradient(var(--grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 20px 20px;
+  background-position: -1px -1px;
+}
+::selection { background: var(--hl); color: #18223a; }
+:root { caret-color: var(--accent); accent-color: var(--accent); }
+
+/* the red margin, down the left of the page, on screens wide enough to have a margin */
+@media (min-width: 861px) {
+  .main { position: relative; }
+  .main::before {
+    content: ""; position: absolute; top: 0; bottom: 0; left: 22px; width: 4px; pointer-events: none;
+    border-left: 1px solid var(--margin); border-right: 1px solid var(--margin);
+  }
+  /* the sticky header is a strip of the same paper, so the squares carry on under it */
+  .pagehead { background-color: var(--paper); background-image: inherit; }
+  .pagehead.is-stuck { border-bottom-color: var(--rule); box-shadow: none; }
+}
+
+/* ---------- type: one family, weights do the work ---------- */
+h1, h2, h3, .chapter__title { font-family: var(--body); }
+h1 { font-weight: 600; letter-spacing: -.03em; }
+h2, .chapter__title { font-weight: 600; letter-spacing: -.02em; }
+h3 { font-weight: 600; }
+.brand { font-family: var(--body); font-weight: 600; letter-spacing: -.02em; }
+
+/* ---------- the cover: sidebar on a desktop, top bar on a phone ---------- */
+.sidebar { background: var(--cover); color: var(--cover-ink); }
+.brand { color: #fff; }
+.brand small, .navgroup { color: var(--cover-soft); }
+.navlink { color: var(--cover-ink); border-radius: 4px; }
+.navlink:hover { background: rgba(255, 255, 255, .1); color: #fff; }
+/* the open page is the one with the bookmark ribbon: a white tab with ink-blue writing */
+.navlink.active { background: #fff; color: var(--cover); font-weight: 600; }
+:root[data-theme="dark"] .navlink.active { background: var(--paper); color: var(--ink); }
+.whoami { color: var(--cover-soft); border-top-color: rgba(255, 255, 255, .16); }
+.notifbadge { background: var(--hl); color: #18223a; }
+
+/* ---------- sheets ---------- */
+.card { border-radius: var(--r-card); border: 1px solid var(--line); box-shadow: var(--e1); }
+:root[data-theme="dark"] .card { box-shadow: var(--e1); }
+@media (hover: hover) and (pointer: fine) {
+  .clickcard:hover { box-shadow: var(--e2); border-color: var(--accent); transform: none; }
+}
+
+/* ---------- controls: ballpoint blue, square-cornered like the page ---------- */
+.btn { border-radius: var(--r-ctl); box-shadow: none; font-weight: 600; }
+.btn:hover { filter: none; transform: none; box-shadow: none; background-color: color-mix(in oklab, var(--accent) 88%, #000); }
+.btn.ghost { border-color: color-mix(in oklab, var(--accent) 55%, var(--line)); }
+.btn.ghost:hover { background: var(--accent-soft); }
+:root[data-theme="dark"] .btn:not(.ghost):not(.danger) { color: #0f1714; }
+input, select, textarea { border-radius: var(--r-ctl); border-color: var(--line); }
+input:hover, select:hover, textarea:hover { border-color: var(--rule); }
+input:focus-visible, select:focus-visible, textarea:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); outline: none; }
+.badge, .kpi-pill, .folio [data-goto], .catpill, .dchip { border-radius: 4px; }
+.folio [data-goto][aria-current="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+:root[data-theme="dark"] .folio [data-goto][aria-current="true"] { color: #0f1714; }
+.subnav { border-radius: 6px; }
+.subnav-a { border-radius: 4px; }
+
+/* ---------- tables: rows on ruled lines, head in graphite ---------- */
+th { opacity: 1; color: var(--ink-soft); border-bottom: 1px solid var(--rule); letter-spacing: .04em; }
+td { border-bottom-color: var(--hair); }
+tr.daysep > td { background: var(--accent-soft); border-bottom-color: var(--line); }
+.daysep-in { color: var(--accent); }
+
+/* ---------- the signature: status written as pen marks ----------
+   Overdue is written in red pen and underlined with a squiggle; due soon is run over with the
+   highlighter. The words ("întârziat 2z", "în 3z") still say it, so colour is never the only cue. */
+.stub { border-radius: 6px; padding: 12px 14px; background: var(--card); border: 1px solid var(--line); }
+.stub::before { content: none; }
+.stub.late, .stub.warn { background: var(--card); }
+.stub.late { border-color: color-mix(in oklab, var(--red) 45%, var(--line)); }
+.stub.warn { border-color: color-mix(in oklab, var(--hl) 70%, var(--line)); }
+.stub .days { display: inline-block; font-size: 21px; color: var(--ink); }
+.stub.late .days {
+  color: var(--red);
+  padding-bottom: .3em; margin-bottom: 2px;
+  background: var(--pen-underline) no-repeat 0 100% / 100% .36em;
+}
+.stub.warn .days {
+  color: var(--ink);
+  padding: 0 .2em; margin-left: -.2em;
+  /* painted, not animated: the dashboard re-renders its ribbon, and a sweep restarted mid-way left
+     half a mark on screen. The ribbon's own reveal-on-entry is the motion. */
+  background: linear-gradient(100deg, transparent .1em, var(--hl) .1em, var(--hl) calc(100% - .15em), transparent calc(100% - .15em)) no-repeat 0 62% / 100% 58%;
+}
+:root[data-theme="dark"] .stub.warn .days { color: #17221e; }
+a.stub:hover, a.stub.warn:hover, a.stub.late:hover { border-color: var(--accent); }
+@media (hover: hover) and (pointer: fine) { .stub:hover { box-shadow: var(--e2); transform: none; } }
+
+/* the same marks everywhere a deadline is named: red pen for late, highlighter for soon.
+   "neplătit" is a state, not a deadline, so it is written in graphite and keeps yellow for "soon". */
+.badge.late, .dchip.late {
+  background: var(--pen-underline) no-repeat 0 100% / 100% .4em; border: 0; border-radius: 0;
+  color: var(--red); font-weight: 600; padding: 0 1px .3em;
+}
+.dchip.late b { color: var(--red); }
+.badge.warn, .dchip.warn {
+  border: 0; border-radius: 0; color: var(--ink); font-weight: 600; padding: 0 .3em;
+  background: linear-gradient(100deg, transparent .15em, var(--hl) .15em, var(--hl) calc(100% - .2em), transparent calc(100% - .2em)) no-repeat 0 60% / 100% 70%;
+}
+.dchip.warn b { color: var(--ink); }
+:root[data-theme="dark"] .badge.warn, :root[data-theme="dark"] .dchip.warn,
+:root[data-theme="dark"] .dchip.warn b { color: #17221e; }
+.badge.unpaid { background: none; border: 1px solid var(--rule); color: var(--ink-soft); }
+.mstrip__day { border-radius: 4px; }
+.mstrip__day.is-past { background: var(--accent-soft); color: var(--accent); }
+.mstrip__day.is-today { background: var(--accent); color: #fff; }
+:root[data-theme="dark"] .mstrip__day.is-today { color: #0f1714; }
+.mstrip__day.warn i { background: var(--hl); box-shadow: 0 0 0 1px var(--amber); }
+.mstrip__track .b { background: var(--accent); }
+.mstrip__track.over .b { background: var(--red); }
+
+/* the side bars on alert rows, insights, drafts and toasts become marks on the row itself */
+.alerts .alertrow > td:first-child,
+.alerts .alertrow.warn > td:first-child,
+.alerts .alertrow.late > td:first-child { border-left: 0; }
+.alerts .alertrow.late .dot { background: var(--red); }
+.alerts .alertrow.warn .dot { background: var(--hl); box-shadow: 0 0 0 1px var(--amber); }
+.safespend, .insight, .draftcard { border-left: 1px solid var(--line); }
+.safespend { border-color: color-mix(in oklab, var(--accent) 35%, var(--line)); }
+.safespend.over { border-color: color-mix(in oklab, var(--red) 45%, var(--line)); }
+.newsrow.is-hit { border-left: 0; margin-left: 0; padding-left: 0; background: var(--amber-soft); }
+.toast { background: var(--ink); color: var(--card); border-radius: 6px; }
+.toast.error { background: var(--red); color: #fff; }
+
+/* ---------- numbers: tabular, ink, never grey ---------- */
+.kpi .value, .safespend .safeamt { color: var(--ink); font-weight: 600; }
+.kpi .kpi-ic { border-radius: 4px; }
+.bar, .scorebar, .yearbar .yb-track { border-radius: 2px; background: color-mix(in oklab, var(--accent) 8%, var(--paper)); }
+.bar i, .scorebar > i, .yearbar .yb-fill { border-radius: 2px; }
+.bar i.near { background: var(--hl); }
+
+/* ---------- phone ---------- */
+@media (max-width: 860px) {
+  .sidebar { background: var(--cover); }
+  .tabbar { background: var(--card); border-top: 1px solid var(--rule); }
+  .tabbar .tab { color: var(--ink-soft); }
+  .tabbar .tab.active { color: var(--accent); }
+  .tabbar .tab.active .ic::after {
+    content: ""; position: absolute; left: -6px; right: -6px; bottom: -6px; height: 3px; border-radius: 2px; background: var(--accent);
+  }
+  .fab { background: var(--accent); border-radius: 50%; box-shadow: 0 2px 4px rgba(24, 34, 58, .18), 0 8px 18px rgba(24, 34, 58, .2); }
+  :root[data-theme="dark"] .fab { color: #0f1714; }
+  .sheet .sheetbody { border-radius: 10px 10px 0 0; }
+  .sheet .sheetlink { border-radius: 6px; }
+  .sheet .sheetlink.active { border-color: var(--accent); }
+}
+
+/* ---------- sign-in: a notebook cover ---------- */
+.authcard { border-radius: 8px; }
+
+/* ---------- tallies read as a ledger line, not three dashboard tiles ---------- */
+.kpi .kpi-ic { display: none; }
+.kpi .label { text-transform: none; letter-spacing: 0; opacity: 1; color: var(--ink-soft); font-size: 14px; padding-right: 72px; }
+.kpi-pill, .kpi-pill.good, .kpi-pill.bad { background: none; padding: 0; top: 16px; }
+.kpi-pill.good { color: var(--ok); }
+.kpi-pill.bad { color: var(--red); }
+.kpi .card { box-shadow: none; }
+.spark polyline { stroke-width: 1px; opacity: 1; }
+.spark-pos { color: var(--accent); }
+
+/* labels are written, not stencilled: sentence case, no tracking */
+.setuplabel, th { text-transform: none; letter-spacing: 0; font-size: 13px; }
+
+/* ---------- phone: the header's controls in two tidy columns, so the ribbon comes up sooner ---------- */
+@media (max-width: 860px) {
+  .main { position: relative; }
+  .main::before {
+    content: ""; position: absolute; top: 0; bottom: 0; left: 4px; width: 3px; pointer-events: none;
+    border-left: 1px solid var(--margin); border-right: 1px solid var(--margin);
+  }
+  .pagehead > .row { display: grid; grid-template-columns: 1fr 1fr; grid-auto-flow: row dense; gap: 8px; width: 100%; }
+  .pagehead > .row > select { width: 100% !important; min-width: 0; }
+  .pagehead > .row > .monthpick { grid-column: 1 / -1; grid-row: 2; width: 100%; }
+  .pagehead > .row > .monthpick select { flex: 1; }
+}
